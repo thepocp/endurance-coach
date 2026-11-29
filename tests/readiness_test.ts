@@ -1,7 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { Config } from "../src/config.ts";
 import { addDays } from "../src/dates.ts";
-import type { Wellness } from "../src/intervals.ts";
+import type { Activity, Wellness } from "../src/intervals.ts";
 import { assessReadiness } from "../src/readiness.ts";
 import template from "../template/config.json" with { type: "json" };
 
@@ -26,8 +26,8 @@ Deno.test("normal night is green", () => {
       sleepSecs: 8 * 3600,
       ctl: 30,
       atl: 32,
-      soreness: 2,
     }),
+    [],
     TODAY,
     rules,
   );
@@ -37,6 +37,7 @@ Deno.test("normal night is green", () => {
 Deno.test("one deviation is yellow", () => {
   const r = assessReadiness(
     history({ hrv: 60, restingHR: 52, sleepSecs: 5 * 3600, ctl: 30, atl: 32 }),
+    [],
     TODAY,
     rules,
   );
@@ -47,6 +48,7 @@ Deno.test("one deviation is yellow", () => {
 Deno.test("suppressed HRV with elevated resting HR is red", () => {
   const r = assessReadiness(
     history({ hrv: 40, restingHR: 60, sleepSecs: 8 * 3600, ctl: 30, atl: 32 }),
+    [],
     TODAY,
     rules,
   );
@@ -54,35 +56,71 @@ Deno.test("suppressed HRV with elevated resting HR is red", () => {
   assertEquals(r.flags, ["hrv_low", "resting_hr_high"]);
 });
 
-Deno.test("self-reported scores from the threshold up raise flags", () => {
-  const r = assessReadiness(
-    history({
-      hrv: 60,
-      restingHR: 52,
-      sleepSecs: 8 * 3600,
-      ctl: 30,
-      atl: 32,
-      soreness: 3,
-      fatigue: 2,
-      mood: 4,
-    }),
-    TODAY,
-    rules,
-  );
-  assertEquals(r.status, "red");
-  assertEquals(r.flags, ["soreness_high", "mood_low"]);
+const goodNight = {
+  hrv: 60,
+  restingHR: 52,
+  sleepSecs: 8 * 3600,
+  ctl: 30,
+  atl: 32,
+};
+
+const session = (
+  date: string,
+  rated: Partial<Activity>,
+  hardSecs = 0,
+): Activity => ({
+  start_date_local: `${date}T08:00:00`,
+  type: "Run",
+  icu_hr_zone_times: [600, 2400, 0, hardSecs],
+  ...rated,
 });
 
-Deno.test("no self-reported scores are reported as missing", () => {
+Deno.test("a poor feel on the last session raises a flag, an older one does not", () => {
   const r = assessReadiness(
-    history({ hrv: 60, restingHR: 52, sleepSecs: 8 * 3600, ctl: 30, atl: 32 }),
+    history(goodNight),
+    [
+      session(addDays(TODAY, -3), { feel: 5 }),
+      session(addDays(TODAY, -2), { feel: 4 }),
+      session(addDays(TODAY, -1), { feel: 2 }),
+    ],
     TODAY,
     rules,
   );
-  assertEquals(r.missing, ["subjective_today"]);
+  assertEquals(r.flags, []);
+  const poor = assessReadiness(
+    history(goodNight),
+    [
+      session(addDays(TODAY, -2), { feel: 2 }),
+      session(addDays(TODAY, -1), { feel: 4 }),
+    ],
+    TODAY,
+    rules,
+  );
+  assertEquals(poor.flags, ["last_session_feel_poor"]);
+});
+
+Deno.test("a high effort rating raises a flag on an easy session, not on a hard one", () => {
+  const easy = assessReadiness(
+    history(goodNight),
+    [
+      session(addDays(TODAY, -1), { icu_rpe: 6 }),
+    ],
+    TODAY,
+    rules,
+  );
+  assertEquals(easy.flags, ["last_easy_session_rpe_high"]);
+  const hard = assessReadiness(
+    history(goodNight),
+    [
+      session(addDays(TODAY, -1), { icu_rpe: 8 }, 900),
+    ],
+    TODAY,
+    rules,
+  );
+  assertEquals(hard.flags, []);
 });
 
 Deno.test("no overnight data is unknown, not green", () => {
-  const r = assessReadiness(history(undefined), TODAY, rules);
+  const r = assessReadiness(history(undefined), [], TODAY, rules);
   assertEquals(r.status, "unknown");
 });

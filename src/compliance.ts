@@ -44,7 +44,7 @@ export function planVsActual(
         actualLoad: actual ? actual.icu_training_load || 0 : null,
         plannedZoneMinutes: plannedZoneMinutes.map(Math.round),
         hrZoneMinutes: actual?.icu_hr_zone_times?.map(minutes) || null,
-        paceZoneMinutes: actual?.pace_zone_times?.map(minutes) || null,
+        gapZoneMinutes: actual?.gap_zone_times?.map(minutes) || null,
       };
     });
 

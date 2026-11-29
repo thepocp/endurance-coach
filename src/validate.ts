@@ -1,8 +1,14 @@
 import type { PlanRules } from "./config.ts";
 import { addDays } from "./dates.ts";
 import type { Activity } from "./intervals.ts";
-import { EASY_ZONES, type Plan, workoutSteps, workoutTotals } from "./plan.ts";
-import { isHardActivity, sportOf } from "./summary.ts";
+import {
+  EASY_ZONES,
+  isHardActivity,
+  type Plan,
+  workoutSteps,
+  workoutTotals,
+} from "./plan.ts";
+import { sportOf } from "./summary.ts";
 
 const MIN_RUNS_FOR_LONG_RUN_SHARE = 3;
 // Lets an athlete with little or no recent history start from something.

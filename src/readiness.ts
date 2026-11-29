@@ -1,16 +1,11 @@
 import { addDays } from "./dates.ts";
 import type { ReadinessRules } from "./config.ts";
-import type { Wellness } from "./intervals.ts";
+import type { Activity, Wellness } from "./intervals.ts";
+import { isHardActivity } from "./plan.ts";
 
 const MIN_BASELINE_VALUES = 14;
-const SUBJECTIVE_FLAGS = [
-  ["soreness", "soreness_high"],
-  ["fatigue", "fatigue_high"],
-  ["stress", "stress_high"],
-  ["mood", "mood_low"],
-  ["motivation", "motivation_low"],
-  ["injury", "injury"],
-] as const;
+// A rating older than this says little about today.
+const LAST_SESSION_DAYS = 2;
 
 export type Readiness = {
   status: "green" | "yellow" | "red" | "unknown";
@@ -31,6 +26,7 @@ function numbers(values: (number | null | undefined)[]): number[] {
 
 export function assessReadiness(
   wellness: Wellness[],
+  activities: Activity[],
   today: string,
   rules: ReadinessRules,
 ): Readiness {
@@ -72,14 +68,25 @@ export function assessReadiness(
   if (typeof sleep !== "number") missing.push("sleep_today");
   else if (sleep < rules.shortSleepHours * 3600) flags.push("sleep_short");
 
-  // intervals.icu scores these 1 to 4, where 1 is the best answer.
-  const subjective = SUBJECTIVE_FLAGS.flatMap(([field, flag]) => {
-    const score = row?.[field];
-    return typeof score === "number" ? [{ score, flag }] : [];
-  });
-  if (!subjective.length) missing.push("subjective_today");
-  for (const { score, flag } of subjective) {
-    if (score >= rules.subjectiveFlagFrom) flags.push(flag);
+  // The athlete rates each session on the watch: feel from 1 (strong) to 5
+  // (weak) and effort from 1 to 10.
+  const lastSession = activities
+    .filter((a) => {
+      const date = a.start_date_local.slice(0, 10);
+      return date >= addDays(today, -LAST_SESSION_DAYS) && date <= today;
+    })
+    .sort((a, b) => a.start_date_local.localeCompare(b.start_date_local))
+    .at(-1);
+  const feel = lastSession?.feel;
+  if (typeof feel === "number" && feel >= rules.poorFeelFrom) {
+    flags.push("last_session_feel_poor");
+  }
+  const rpe = lastSession?.icu_rpe;
+  if (
+    lastSession && !isHardActivity(lastSession) &&
+    typeof rpe === "number" && rpe >= rules.highEasyRpeFrom
+  ) {
+    flags.push("last_easy_session_rpe_high");
   }
 
   const ctl = row?.ctl;

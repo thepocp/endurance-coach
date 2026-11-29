@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { weekStart } from "./dates.ts";
+import type { Activity } from "./intervals.ts";
 
 const ZONE_INTENSITY = [0.55, 0.7, 0.83, 0.95, 1.05, 1.15, 1.2];
 export const ZONES = ZONE_INTENSITY.length;
 export const EASY_ZONES = 2;
 export const HARD_ZONE = 4;
+const HARD_ACTIVITY_MIN_SECS = 300;
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -60,4 +62,10 @@ export function workoutTotals(workout: Workout) {
     load += s.minutes / 60 * ZONE_INTENSITY[s.zone - 1] ** 2 * 100;
   }
   return { minutes, easyMinutes, hardMinutes, load };
+}
+
+export function isHardActivity(a: Activity): boolean {
+  const hardSecs = (a.icu_hr_zone_times || []).slice(HARD_ZONE - 1)
+    .reduce((x, y) => x + y, 0);
+  return hardSecs >= HARD_ACTIVITY_MIN_SECS;
 }

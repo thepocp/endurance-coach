@@ -1,7 +1,7 @@
 import { addDays, addMonths, daysBetween, weekStart } from "./dates.ts";
 import type { Goals, ReadinessRules } from "./config.ts";
 import type { Activity, Snapshot, Wellness } from "./intervals.ts";
-import { EASY_ZONES, HARD_ZONE } from "./plan.ts";
+import { EASY_ZONES, isHardActivity } from "./plan.ts";
 import { assessReadiness } from "./readiness.ts";
 
 const RECENT_DAYS = 14;
@@ -12,7 +12,6 @@ const PLANNED_DAYS = 14;
 const WEIGHT_AVERAGE_DAYS = 7;
 const WEIGHT_TREND_DAYS = 28;
 const OFF_CATEGORIES = ["HOLIDAY", "SICK", "INJURED"];
-const HARD_ACTIVITY_MIN_SECS = 300;
 
 type Sport = "run" | "ride" | "other";
 
@@ -40,12 +39,6 @@ const roundTo = (value: number | null | undefined, digits: number) =>
     ? Math.round(value * 10 ** digits) / 10 ** digits
     : undefined;
 
-export function isHardActivity(a: Activity): boolean {
-  const hardSecs = (a.icu_hr_zone_times || []).slice(HARD_ZONE - 1)
-    .reduce((x, y) => x + y, 0);
-  return hardSecs >= HARD_ACTIVITY_MIN_SECS;
-}
-
 // Runs use grade-adjusted meters per heartbeat, because few runners have
 // power. Rides use the intervals.icu power-based efficiency factor, because
 // speed on a bike depends on terrain and wind more than on fitness.
@@ -60,7 +53,15 @@ function efficiencyOf(a: Activity): number | undefined {
 }
 
 function emptyTotals() {
-  return { sessions: 0, minutes: 0, km: 0, load: 0, longestMinutes: 0 };
+  return {
+    sessions: 0,
+    minutes: 0,
+    km: 0,
+    climbM: 0,
+    descentM: 0,
+    load: 0,
+    longestMinutes: 0,
+  };
 }
 
 function totalsOf(activities: Activity[]) {
@@ -87,6 +88,8 @@ function totalsOf(activities: Activity[]) {
     t.sessions += 1;
     t.minutes += minutes(a.moving_time);
     t.km = Math.round((t.km + km(a.distance)) * 10) / 10;
+    t.climbM += Math.round(a.total_elevation_gain || 0);
+    t.descentM += Math.round(a.total_elevation_loss || 0);
     t.load += a.icu_training_load || 0;
     t.longestMinutes = Math.max(t.longestMinutes, minutes(a.moving_time));
     (a.icu_hr_zone_times || []).forEach((secs, zone) => {
@@ -204,7 +207,7 @@ export function buildSummary(
 
   return {
     today,
-    readiness: assessReadiness(wellness, today, rules),
+    readiness: assessReadiness(wellness, activities, today, rules),
     fitness: latest && {
       date: latest.id,
       ctl: latest.ctl,
@@ -256,6 +259,8 @@ export function buildSummary(
         sport: sportOf(a.type),
         minutes: minutes(a.moving_time),
         km: km(a.distance),
+        climbM: roundTo(a.total_elevation_gain, 0),
+        descentM: roundTo(a.total_elevation_loss, 0),
         load: a.icu_training_load,
         avgHr: a.average_heartrate,
         rpe: a.icu_rpe,
