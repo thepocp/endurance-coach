@@ -88,7 +88,7 @@ cannot.
 | `plan.maxWeeklyHours`            | Hard cap on planned hours per week                                |
 | `plan.minEasyShare`              | Minimum share of planned time in Z1 and Z2                        |
 | `plan.maxLoadRatio`              | Planned weekly load relative to current fitness (7 x CTL)         |
-| `plan.deloadLoadRatio`           | The same ratio for a deload week                                  |
+| `plan.deloadLoadRatio`           | Deload week load relative to the loading weeks before it          |
 | `plan.maxHardWorkouts`           | Hard sessions per week                                            |
 | `plan.hardWorkoutFromMinutes`    | Minutes in Z4 or above that make a planned session hard           |
 | `plan.maxLongRunShare`           | Longest run as a share of weekly run time                         |
@@ -111,9 +111,14 @@ read as a seven-day average.
 Feel and RPE are the ratings you give each session on the watch. Only the last
 session of the past two days counts, and RPE only when the session was easy.
 
+Deep fatigue by form raises a flag only together with an HRV, resting HR or
+sleep flag, because form alone fires on any normal week while CTL is low.
+
 Run volume is capped by the same load ratio against your recent weekly run
-minutes. Limits are recomputed from fresh data on every save, so they grow as
-fitness grows.
+minutes. A week counts as a loading week when it was not planned as a deload and
+its load exceeded `deloadLoadRatio` x 7 x CTL, so a light week back after a
+break does not bring a deload closer. Limits are recomputed from fresh data on
+every save, so they grow as fitness grows.
 
 ## Limitations
 

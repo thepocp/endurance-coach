@@ -36,19 +36,45 @@ export type PlanContext = {
   ctl: number;
   runMinutesByWeek: number[];
   runPaceZonesSet: boolean;
-  previousWeeksDeload: boolean[];
+  // Weeks with a saved plan right before the plan week, oldest first.
+  previousWeeks: { deload: boolean; load: number; runMinutes: number }[];
   timeOff: { category: string; start: string; end: string }[];
 };
+
+// A week that stayed within a deload's share of fitness, such as a first week
+// back after illness, rested the athlete whatever its plan said.
+function loadingStreak(ctx: PlanContext) {
+  const isLoading = (w: PlanContext["previousWeeks"][number]) =>
+    !w.deload && w.load > ctx.ctl * 7 * ctx.rules.deloadLoadRatio;
+  return ctx.previousWeeks.slice(
+    ctx.previousWeeks.findLastIndex((w) => !isLoading(w)) + 1,
+  );
+}
 
 export function planLimits(ctx: PlanContext, deload: boolean) {
   const runChronic = ctx.runMinutesByWeek.reduce(
     (chronic, week) => chronic + (week - chronic) * CHRONIC_WEEKLY_ALPHA,
     ctx.runMinutesByWeek[0] || 0,
   );
-  const ratio = deload ? ctx.rules.deloadLoadRatio : ctx.rules.maxLoadRatio;
+  const streak = loadingStreak(ctx).slice(-ctx.rules.loadingWeeksBeforeDeload);
+  const mean = (pick: (w: typeof streak[number]) => number) =>
+    streak.reduce((a, w) => a + pick(w), 0) / streak.length;
+  // A deload eases off the weeks it follows. Fitness lags them, and after a
+  // break it is too low to measure a deload against.
+  const [load, runMinutes, ratio] = deload && streak.length
+    ? [
+      mean((w) => w.load),
+      mean((w) => w.runMinutes),
+      ctx.rules.deloadLoadRatio,
+    ]
+    : [
+      ctx.ctl * 7,
+      runChronic,
+      deload ? ctx.rules.deloadLoadRatio : ctx.rules.maxLoadRatio,
+    ];
   return {
-    maxLoad: Math.round(Math.max(ctx.ctl * 7 * ratio, FLOOR_WEEK_LOAD)),
-    maxRunMinutes: Math.round(Math.max(runChronic * ratio, FLOOR_RUN_MINUTES)),
+    maxLoad: Math.round(Math.max(load * ratio, FLOOR_WEEK_LOAD)),
+    maxRunMinutes: Math.round(Math.max(runMinutes * ratio, FLOOR_RUN_MINUTES)),
     maxMinutes: ctx.rules.maxWeeklyHours * 60,
   };
 }
@@ -210,9 +236,7 @@ export function validatePlan(plan: Plan, ctx: PlanContext): string[] {
   }
   if (
     !plan.deload &&
-    ctx.previousWeeksDeload.length >= rules.loadingWeeksBeforeDeload &&
-    ctx.previousWeeksDeload.slice(-rules.loadingWeeksBeforeDeload)
-      .every((d) => !d)
+    loadingStreak(ctx).length >= rules.loadingWeeksBeforeDeload
   ) {
     violations.push(
       `${rules.loadingWeeksBeforeDeload} loading weeks in a row, this week must be a deload`,

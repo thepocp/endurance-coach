@@ -43,8 +43,7 @@ described in profile.md in the data folder.
 - A week plan is saved only through save_plan. It rejects plans that break the
   training rules and returns the violations with the current limits. Fix the
   plan, do not argue with the validator.
-- Plan inside the limits, not at them. After illness or a break, start well
-  below.
+- After illness or a break, start well below the limits.
 - Hard days hard, easy days easy. Key sessions: at most two intensity sessions
   and two long ones per week.
 - Short intervals (under ~3 minutes) are targeted by pace for flat running and

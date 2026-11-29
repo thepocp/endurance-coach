@@ -56,6 +56,26 @@ Deno.test("suppressed HRV with elevated resting HR is red", () => {
   assertEquals(r.flags, ["hrv_low", "resting_hr_high"]);
 });
 
+Deno.test("deep fatigue by form alone is not flagged", () => {
+  const r = assessReadiness(
+    history({ hrv: 60, restingHR: 52, sleepSecs: 8 * 3600, ctl: 30, atl: 45 }),
+    [],
+    TODAY,
+    rules,
+  );
+  assertEquals(r.flags, []);
+});
+
+Deno.test("deep fatigue by form confirms a short night", () => {
+  const r = assessReadiness(
+    history({ hrv: 60, restingHR: 52, sleepSecs: 5 * 3600, ctl: 30, atl: 45 }),
+    [],
+    TODAY,
+    rules,
+  );
+  assertEquals(r.flags, ["sleep_short", "form_deep_fatigue"]);
+});
+
 const goodNight = {
   hrv: 60,
   restingHR: 52,

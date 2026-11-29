@@ -67,6 +67,7 @@ export function assessReadiness(
   const sleep = row?.sleepSecs;
   if (typeof sleep !== "number") missing.push("sleep_today");
   else if (sleep < rules.shortSleepHours * 3600) flags.push("sleep_short");
+  const overnightFlags = flags.length;
 
   // The athlete rates each session on the watch: feel from 1 (strong) to 5
   // (weak) and effort from 1 to 10.
@@ -92,7 +93,11 @@ export function assessReadiness(
   const ctl = row?.ctl;
   const atl = row?.atl;
   if (typeof ctl !== "number" || typeof atl !== "number") missing.push("form");
-  else if (ctl > 0 && (ctl - atl) / ctl < rules.deepFatigueFormRatio) {
+  // Form alone fires on any normal week while CTL is still low after a break,
+  // so it only confirms fatigue the overnight data already shows.
+  else if (
+    overnightFlags && ctl > 0 && (ctl - atl) / ctl < rules.deepFatigueFormRatio
+  ) {
     flags.push("form_deep_fatigue");
   }
 

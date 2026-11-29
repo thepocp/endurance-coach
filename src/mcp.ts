@@ -73,13 +73,13 @@ function recentPlans(today: string): Promise<Plan[]> {
   );
 }
 
-async function previousWeeksDeload(week: string): Promise<boolean[]> {
-  const deloads: boolean[] = [];
+async function previousPlans(week: string): Promise<Plan[]> {
+  const plans: Plan[] = [];
   for (let w = addDays(week, -7);; w = addDays(w, -7)) {
     try {
-      deloads.unshift((await readPlan(w)).deload);
+      plans.unshift(await readPlan(w));
     } catch (e) {
-      if (e instanceof Deno.errors.NotFound) return deloads;
+      if (e instanceof Deno.errors.NotFound) return plans;
       throw e;
     }
   }
@@ -139,6 +139,7 @@ server.registerTool("save_plan", {
     const day = a.start_date_local.slice(0, 10);
     return day >= plan.week && day <= snapshot.today;
   });
+  const weeks = weeklyTotals(snapshot.activities, snapshot.today);
   const context = {
     rules: config.plan,
     today: snapshot.today,
@@ -158,7 +159,29 @@ server.registerTool("save_plan", {
       .map((w) => w.run.minutes),
     runPaceZonesSet: summary.thresholds
       .some((t) => t.sport === "run" && !!t.thresholdPace),
-    previousWeeksDeload: await previousWeeksDeload(plan.week),
+    previousWeeks: (await previousPlans(plan.week)).map((p) => {
+      const week = weeks.find((w) => w.week === p.week);
+      const done = {
+        load: week ? week.run.load + week.ride.load + week.other.load : 0,
+        runMinutes: week?.run.minutes || 0,
+      };
+      if (p.week < weekStart(snapshot.today)) {
+        if (!week) throw new Error(`no activity history for week ${p.week}`);
+        return { deload: p.deload, ...done };
+      }
+      // A week still under way counts at least as planned.
+      const planned = p.workouts.map((w) => ({
+        load: workoutTotals(w).load,
+        runMinutes: w.sport === "run" ? workoutTotals(w).minutes : 0,
+      }));
+      const sum = (pick: (t: typeof done) => number) =>
+        planned.reduce((a, t) => a + pick(t), 0);
+      return {
+        deload: p.deload,
+        load: Math.max(done.load, sum((t) => t.load)),
+        runMinutes: Math.max(done.runMinutes, sum((t) => t.runMinutes)),
+      };
+    }),
     timeOff: summary.off,
   };
   const limits = planLimits(context, plan.deload);

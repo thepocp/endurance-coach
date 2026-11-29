@@ -16,7 +16,7 @@ const ctx: PlanContext = {
   done: completedTotals([]),
   sportsDoneToday: [],
   runPaceZonesSet: true,
-  previousWeeksDeload: [],
+  previousWeeks: [],
   timeOff: [],
 };
 
@@ -191,13 +191,37 @@ Deno.test("long run may not dominate the running week", () => {
   assertStringIncludes(onlyViolation(plan), "longest run");
 });
 
+const loading = { deload: false, load: 400, runMinutes: 250 };
+
 Deno.test("fourth loading week in a row is rejected", () => {
   assertStringIncludes(
     onlyViolation(week(balanced), {
       ...ctx,
-      previousWeeksDeload: [false, false, false],
+      previousWeeks: [loading, loading, loading],
     }),
     "must be a deload",
+  );
+});
+
+Deno.test("a week lighter than a deload does not count as loading", () => {
+  assertEquals(
+    validatePlan(week(balanced), {
+      ...ctx,
+      previousWeeks: [{ ...loading, load: 100 }, loading, loading],
+    }),
+    [],
+  );
+});
+
+Deno.test("deload cap follows the loading weeks, not fitness", () => {
+  assertEquals(
+    validatePlan(week(balanced, true), {
+      ...ctx,
+      ctl: 20,
+      runMinutesByWeek: [100, 100, 100],
+      previousWeeks: [loading, loading, loading],
+    }),
+    [],
   );
 });
 
