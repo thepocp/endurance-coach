@@ -44,8 +44,7 @@ described in profile.md in the data folder.
   training rules and returns the violations with the current limits. Fix the
   plan, do not argue with the validator.
 - Easy minutes are costed at what the athlete's easy sessions really cost, so
-  Z1 buys no extra volume. When easy sessions keep running above plan, plan
-  less. Repeating the reminder is not a fix.
+  Z1 buys no extra volume and the limits need no extra margin for it.
 - After illness or a break, start well below the limits.
 - Hard days hard, easy days easy. Key sessions: at most two intensity sessions
   and two long ones per week.
