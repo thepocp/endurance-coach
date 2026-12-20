@@ -24,6 +24,7 @@ import { Plan, workoutTotals } from "./plan.ts";
 import { buildSummary, sportOf, weeklyTotals } from "./summary.ts";
 import {
   completedTotals,
+  easyLoadPerHour,
   planLimits,
   planTotals,
   validatePlan,
@@ -41,6 +42,8 @@ const projectDir = requireEnv("CLAUDE_PROJECT_DIR");
 const COMPARED_WEEKS = 4;
 // The run volume limit was tuned on this much history, the summary covers more.
 const RUN_LIMIT_HISTORY_DAYS = 90;
+// The time constant behind CTL.
+const EASY_LOAD_HISTORY_DAYS = 42;
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const planPath = (week: string) => `${projectDir}/plan/${week}.json`;
 const reply = (value: unknown, isError = false) => ({
@@ -108,13 +111,13 @@ const server = new McpServer(
 
 server.registerTool("summary", {
   description:
-    "Fresh training summary from intervals.icu: readiness, fitness, VO2max and body weight against their goals, totals per sport for the last weeks and the finished months of the last year, recent activities, races, time off, planned workouts, saved plans of the last weeks compared with what was done, and coach workouts changed in the calendar since they were pushed. Readiness includes the feel and RPE the athlete gave the last session on the watch. Efficiency is grade-adjusted meters per heartbeat for runs and the power-to-heart-rate efficiency factor for rides; decoupling is the heart rate drift in percent. Sport totals average both over sessions with under five minutes in Z4 and above. climbM and descentM are elevation gain and loss in meters. gapZoneMinutes are pace zones adjusted for grade.",
+    "Fresh training summary from intervals.icu: readiness, fitness, VO2max and body weight against their goals, totals per sport for the last weeks and the finished months of the last year, recent activities, races, time off, planned workouts, saved plans of the last weeks compared with what was done, and coach workouts changed in the calendar since they were pushed. Readiness includes the feel and RPE the athlete gave the last session on the watch. Efficiency is grade-adjusted meters per heartbeat for runs and the power-to-heart-rate efficiency factor for rides; decoupling is the heart rate drift in percent. Sport totals average both over sessions with under five minutes in Z4 and above. climbM and descentM are elevation gain and loss in meters. gapZoneMinutes are pace zones adjusted for grade. races[].weeksOut counts the weeks to the race week. races[].predictedTime scales lastRace, the last finished race, to the race distance and assumes the endurance for that distance is there. thresholds[].testDue is set when the sport settings are older than the configured limit.",
   annotations: { readOnlyHint: true },
 }, async () => {
-  const { readiness, goals } = await loadConfig(projectDir);
+  const config = await loadConfig(projectDir);
   const snapshot = await fetchSnapshot(apiKey);
   return reply({
-    ...buildSummary(snapshot, readiness, goals),
+    ...buildSummary(snapshot, config),
     planVsActual: (await recentPlans(snapshot.today)).map((plan) =>
       planVsActual(plan, snapshot.activities, snapshot.today)
     ),
@@ -127,12 +130,12 @@ server.registerTool("summary", {
 
 server.registerTool("save_plan", {
   description:
-    "Validate a week plan against the training rules and current data (activities already done this week count toward the totals, planned workouts on past days do not), and save it to plan/<week>.json only if it passes. Returns either the violations or the saved totals, both with the current limits.",
+    "Validate a week plan against the training rules and current data (activities already done this week count toward the totals, planned workouts on past days do not), and save it to plan/<week>.json only if it passes. Returns either the violations or the saved totals, both with the current limits. Planned Z1 and Z2 minutes are costed at no less than easyLoadPerHour, the load per hour of the athlete's easy sessions over the last six weeks.",
   inputSchema: Plan.shape,
 }, async (plan: Plan) => {
   const config = await loadConfig(projectDir);
   const snapshot = await fetchSnapshot(apiKey);
-  const summary = buildSummary(snapshot, config.readiness);
+  const summary = buildSummary(snapshot, config);
   const ctl = summary.fitness?.ctl;
   if (typeof ctl !== "number") throw new Error("no CTL in wellness data");
   const doneThisWeek = snapshot.activities.filter((a) => {
@@ -147,6 +150,13 @@ server.registerTool("save_plan", {
     sportsDoneToday: doneThisWeek
       .filter((a) => a.start_date_local.slice(0, 10) === snapshot.today)
       .map((a) => sportOf(a.type)),
+    activeDaysDone: doneThisWeek.map((a) => a.start_date_local.slice(0, 10)),
+    easyLoadPerHour: easyLoadPerHour(
+      snapshot.activities.filter((a) =>
+        a.start_date_local.slice(0, 10) >
+          addDays(snapshot.today, -EASY_LOAD_HISTORY_DAYS)
+      ),
+    ),
     ctl,
     runMinutesByWeek: weeklyTotals(
       snapshot.activities.filter((a) =>
@@ -187,13 +197,24 @@ server.registerTool("save_plan", {
   const limits = planLimits(context, plan.deload);
   const totals = planTotals(plan, context);
   const violations = validatePlan(plan, context);
-  if (violations.length) return reply({ violations, totals, limits }, true);
+  const { easyLoadPerHour: easyRate } = context;
+  if (violations.length) {
+    return reply(
+      { violations, totals, limits, easyLoadPerHour: easyRate },
+      true,
+    );
+  }
   await Deno.mkdir(`${projectDir}/plan`, { recursive: true });
   await Deno.writeTextFile(
     planPath(plan.week),
     JSON.stringify(plan, null, 2) + "\n",
   );
-  return reply({ saved: `plan/${plan.week}.json`, totals, limits });
+  return reply({
+    saved: `plan/${plan.week}.json`,
+    totals,
+    limits,
+    easyLoadPerHour: easyRate,
+  });
 });
 
 server.registerTool("push_preview", {

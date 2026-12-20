@@ -3,6 +3,7 @@ import { Config } from "../src/config.ts";
 import type { Plan, Workout } from "../src/plan.ts";
 import {
   completedTotals,
+  easyLoadPerHour,
   type PlanContext,
   validatePlan,
 } from "../src/validate.ts";
@@ -15,6 +16,8 @@ const ctx: PlanContext = {
   today: "2026-11-16",
   done: completedTotals([]),
   sportsDoneToday: [],
+  activeDaysDone: [],
+  easyLoadPerHour: { run: 0, ride: 0 },
   runPaceZonesSet: true,
   previousWeeks: [],
   timeOff: [],
@@ -42,7 +45,7 @@ const intervals = (date: string, sport: Workout["sport"]): Workout => ({
       steps: [{ minutes: 3, zone: 5, by: sport === "run" ? "pace" : "feel" }, {
         minutes: 2,
         zone: 1,
-        by: "hr",
+        by: "feel",
       }],
     },
     { minutes: 10, zone: 1, by: "hr" },
@@ -52,7 +55,6 @@ const intervals = (date: string, sport: Workout["sport"]): Workout => ({
 const week = (workouts: Workout[], deload = false): Plan => ({
   week: "2026-11-16",
   deload,
-  note: "",
   workouts,
 });
 
@@ -151,7 +153,7 @@ Deno.test("strides in an easy run do not make it a hard workout", () => {
         steps: [{ minutes: 0.3, zone: 6, by: "pace" }, {
           minutes: 0.5,
           zone: 1,
-          by: "hr",
+          by: "feel",
         }],
       },
     ],
@@ -329,5 +331,78 @@ Deno.test("zone above the cap for the sport is rejected", () => {
   assertStringIncludes(
     onlyViolation(week(balanced), capped),
     "Z5 is above the Z2 cap for ride",
+  );
+});
+
+Deno.test("easy minutes cost what the athlete's easy sessions cost, whatever zone they are labelled", () => {
+  const plan = week(
+    ["2026-11-17", "2026-11-19", "2026-11-21"].map((date): Workout => ({
+      date,
+      sport: "ride",
+      name: "recovery",
+      steps: [{ minutes: 150, zone: 1, by: "hr" }],
+    })),
+  );
+  assertEquals(validatePlan(plan, ctx), []);
+  const rate = easyLoadPerHour([{
+    start_date_local: "2026-11-10T09:00:00",
+    type: "Ride",
+    moving_time: 7200,
+    icu_training_load: 120,
+    icu_hr_zone_times: [3600, 3600],
+  }]);
+  assertStringIncludes(
+    onlyViolation(plan, { ...ctx, easyLoadPerHour: rate }),
+    "estimated load 450",
+  );
+});
+
+Deno.test("the week after a deload may return to the run volume before it", () => {
+  const lowHistory = { ...ctx, runMinutesByWeek: [100, 100, 100] };
+  assertStringIncludes(
+    onlyViolation(week(balanced), { ...lowHistory, previousWeeks: [loading] }),
+    "run volume 190 min exceeds 130",
+  );
+  assertEquals(
+    validatePlan(week(balanced), {
+      ...lowHistory,
+      previousWeeks: [loading, { deload: true, load: 150, runMinutes: 100 }],
+    }),
+    [],
+  );
+});
+
+Deno.test("a recovery by heart rate between hard efforts is rejected", () => {
+  const plan = week(balanced.with(0, {
+    date: "2026-11-17",
+    sport: "run",
+    name: "threshold",
+    steps: [
+      { minutes: 15, zone: 2, by: "hr" },
+      {
+        repeat: 4,
+        steps: [
+          { minutes: 6, zone: 4, by: "hr" },
+          { minutes: 2, zone: 1, by: "hr" },
+        ],
+      },
+    ],
+  }));
+  assertStringIncludes(onlyViolation(plan), "recoveries between hard efforts");
+});
+
+Deno.test("a hard workout on a strength day is rejected", () => {
+  const rules = { ...ctx.rules, strengthDays: ["tue" as const] };
+  assertStringIncludes(
+    onlyViolation(week(balanced), { ...ctx, rules }),
+    '2026-11-17 "intervals": hard workout on a strength day',
+  );
+});
+
+Deno.test("a strength day is not a rest day", () => {
+  const rules = { ...ctx.rules, strengthDays: ["mon" as const] };
+  assertStringIncludes(
+    onlyViolation(week(balanced), { ...ctx, rules }),
+    "0 rest days, need at least 1",
   );
 });

@@ -3,6 +3,8 @@ import { addDays, addMonths, localDate } from "./dates.ts";
 
 const API = "https://intervals.icu/api/v1/athlete/0";
 const HISTORY_MONTHS = 12;
+// Far enough back to find the last race result.
+const PAST_EVENT_DAYS = 90;
 
 const localDateTime = z.string().regex(/^\d{4}-\d{2}-\d{2}/);
 
@@ -45,7 +47,6 @@ const Wellness = z.object({
   restingHR: z.number().nullish(),
   hrv: z.number().nullish(),
   sleepSecs: z.number().nullish(),
-  sleepScore: z.number().nullish(),
   weight: z.number().nullish(),
   vo2max: z.number().nullish(),
 });
@@ -166,7 +167,7 @@ export async function fetchSnapshot(apiKey: string): Promise<Snapshot> {
     get(
       apiKey,
       "/events",
-      { oldest: addDays(today, -30), newest: addDays(today, 365) },
+      { oldest: addDays(today, -PAST_EVENT_DAYS), newest: addDays(today, 365) },
       z.array(Event),
     ),
   ]);

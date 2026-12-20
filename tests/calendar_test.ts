@@ -11,7 +11,6 @@ import type { Plan } from "../src/plan.ts";
 const plan: Plan = {
   week: "2026-11-16",
   deload: false,
-  note: "",
   workouts: [
     {
       date: "2026-11-17",

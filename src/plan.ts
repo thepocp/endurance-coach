@@ -35,7 +35,6 @@ const Workout = z.object({
 export const Plan = z.object({
   week: date.refine((d) => weekStart(d) === d, "week must be a Monday"),
   deload: z.boolean(),
-  note: z.string(),
   workouts: z.array(Workout),
 });
 
@@ -49,7 +48,9 @@ export function workoutSteps(workout: Workout) {
   );
 }
 
-export function workoutTotals(workout: Workout) {
+// Easy minutes cost at least what the athlete's own easy sessions have been
+// costing, so labelling them Z1 does not make room for more volume.
+export function workoutTotals(workout: Workout, easyLoadPerHour = 0) {
   const steps = workoutSteps(workout);
   let minutes = 0;
   let easyMinutes = 0;
@@ -59,7 +60,9 @@ export function workoutTotals(workout: Workout) {
     minutes += s.minutes;
     if (s.zone <= EASY_ZONES) easyMinutes += s.minutes;
     if (s.zone >= HARD_ZONE) hardMinutes += s.minutes;
-    load += s.minutes / 60 * ZONE_INTENSITY[s.zone - 1] ** 2 * 100;
+    const labelled = ZONE_INTENSITY[s.zone - 1] ** 2 * 100;
+    load += s.minutes / 60 *
+      (s.zone <= EASY_ZONES ? Math.max(labelled, easyLoadPerHour) : labelled);
   }
   return { minutes, easyMinutes, hardMinutes, load };
 }

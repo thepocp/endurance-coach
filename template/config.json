@@ -9,7 +9,11 @@
     "hardWorkoutFromMinutes": 3,
     "maxLongRunShare": 0.4,
     "longRunFromMinutes": 60,
-    "loadingWeeksBeforeDeload": 3
+    "loadingWeeksBeforeDeload": 3,
+    "strengthDays": [],
+    "minRestDays": 1,
+    "zonesMaxAgeDays": 56,
+    "minWeeksBetweenARaces": 6
   },
   "readiness": {
     "baselineDays": 60,

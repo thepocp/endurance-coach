@@ -29,15 +29,25 @@ description: Weekly review and plan for the coming week. Use on Sunday or whenev
    with the coming week. Each week is saved and pushed separately.
 4. Decide the coming week:
    - Where it sits in the block (loading week 1 to 3 or deload) and in the
-     season (base, build, peak, taper) given the races in `summary`. A races get
-     a full taper, B races a short one, C races are trained through. Challenge
-     two A races closer than about six weeks.
+     season (base, build, peak, taper) given the races in `summary` and their
+     `weeksOut`. A races get a full taper, B races a short one, C races are
+     trained through. Challenge an A race that has `tooCloseToA`.
+   - Keep "Season plan" in `profile.md` current: the weeks from now to the A
+     race, each as loading, deload, taper or race. Lay it out again whenever a
+     race is added, moved or changes priority, and follow it unless the data
+     says otherwise.
+   - Compare `predictedTime` of the A race with the athlete's goal for it and
+     say so when they are far apart.
    - Start from the athlete's weekly template and fixed commitments in
      `profile.md`, then fit it to the limits and to time off in the calendar.
    - After illness, injury or a break, volume comes back first and intensity
      last.
-   - Schedule a threshold test when zones are missing or older than about eight
-     weeks (`thresholds[].settingsUpdatedDaysAgo` above 56).
+   - Schedule a threshold test when zones are missing or `thresholds[].testDue`
+     is set. A race of 5 to 15 km run all out since the last change is that
+     test: ask the athlete to set the thresholds in intervals.icu from it. A
+     test the athlete declined once is offered again the next time it is due.
+   - Hard sessions stay off the `strengthDays` in `config.json`, and the day
+     after one is a poor place for a key session.
 5. Call `save_plan`. If it returns violations, change the plan and call it
    again.
 6. Show the athlete the week as a table (day, sport, session, duration, purpose)

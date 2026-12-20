@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WEEKDAYS } from "./dates.ts";
 import { ZONES } from "./plan.ts";
 
 const zone = z.number().int().min(1).max(ZONES);
@@ -19,6 +20,10 @@ export const Config = z.strictObject({
       run: zone.optional(),
       ride: zone.optional(),
     }).optional(),
+    strengthDays: z.array(z.enum(WEEKDAYS)).optional(),
+    minRestDays: z.number().int().min(0).max(7).optional(),
+    zonesMaxAgeDays: z.number().int().positive().optional(),
+    minWeeksBetweenARaces: z.number().positive().optional(),
   }),
   readiness: z.strictObject({
     baselineDays: z.number().int().positive(),
@@ -35,6 +40,7 @@ export const Config = z.strictObject({
   }).optional(),
 });
 
+export type Config = z.infer<typeof Config>;
 export type PlanRules = z.infer<typeof Config>["plan"];
 export type ReadinessRules = z.infer<typeof Config>["readiness"];
 export type Goals = NonNullable<z.infer<typeof Config>["goals"]>;

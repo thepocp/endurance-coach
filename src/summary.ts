@@ -1,5 +1,5 @@
 import { addDays, addMonths, daysBetween, weekStart } from "./dates.ts";
-import type { Goals, ReadinessRules } from "./config.ts";
+import type { Config } from "./config.ts";
 import type { Activity, Snapshot, Wellness } from "./intervals.ts";
 import { EASY_ZONES, isHardActivity } from "./plan.ts";
 import { assessReadiness } from "./readiness.ts";
@@ -12,6 +12,8 @@ const PLANNED_DAYS = 14;
 const WEIGHT_AVERAGE_DAYS = 7;
 const WEIGHT_TREND_DAYS = 28;
 const OFF_CATEGORIES = ["HOLIDAY", "SICK", "INJURED"];
+// Riegel's exponent for scaling a race time to another distance.
+const RACE_TIME_EXPONENT = 1.06;
 
 type Sport = "run" | "ride" | "other";
 
@@ -50,6 +52,13 @@ function efficiencyOf(a: Activity): number | undefined {
   if (sport === "ride" && a.icu_efficiency_factor) {
     return a.icu_efficiency_factor;
   }
+}
+
+function clock(secs: number): string {
+  const part = (n: number) => String(Math.floor(n)).padStart(2, "0");
+  return `${Math.floor(secs / 3600)}:${part(secs % 3600 / 60)}:${
+    part(secs % 60)
+  }`;
 }
 
 function emptyTotals() {
@@ -176,8 +185,10 @@ function withoutZones(
 
 export function buildSummary(
   { today, athlete, activities, wellness, events }: Snapshot,
-  rules: ReadinessRules,
-  goals: Goals = {},
+  { plan, readiness: rules, goals = {} }: Pick<
+    Config,
+    "plan" | "readiness" | "goals"
+  >,
 ) {
   const latest = wellness.findLast((w) => typeof w.ctl === "number");
   const vo2max = wellness.flatMap((w) =>
@@ -204,6 +215,34 @@ export function buildSummary(
   const weightPerWeek = weightNow && weightBefore
     ? (weightNow - weightBefore) / (WEIGHT_TREND_DAYS / 7)
     : undefined;
+
+  const isRace = (e: Snapshot["events"][number]) =>
+    e.category.startsWith("RACE_");
+  // The last race the athlete finished, read from the activity of that day.
+  const lastResult = events
+    .filter((e) => isRace(e) && day(e.start_date_local) < today)
+    .sort((a, b) => b.start_date_local.localeCompare(a.start_date_local))
+    .flatMap((e) => {
+      const done = activities
+        .filter((a) =>
+          day(a.start_date_local) === day(e.start_date_local) &&
+          sportOf(a.type) === sportOf(e.type) && a.distance && a.moving_time
+        )
+        .sort((a, b) => (b.distance || 0) - (a.distance || 0))[0];
+      return done?.distance && done.moving_time
+        ? [{
+          date: day(e.start_date_local),
+          sport: sportOf(e.type),
+          name: e.name,
+          meters: done.distance,
+          secs: done.moving_time,
+        }]
+        : [];
+    })[0];
+  const minWeeksBetweenA = plan.minWeeksBetweenARaces || 0;
+  const upcomingA = events
+    .filter((e) => e.category === "RACE_A" && day(e.start_date_local) >= today)
+    .map((e) => day(e.start_date_local));
 
   return {
     today,
@@ -249,6 +288,8 @@ export function buildSummary(
         paceUnits: s.pace_units,
         settingsUpdatedDaysAgo: s.updated &&
           daysBetween(day(s.updated), today),
+        testDue: !!plan.zonesMaxAgeDays && !!s.updated &&
+          daysBetween(day(s.updated), today) > plan.zonesMaxAgeDays,
       })),
     weeks: weeklyTotals(activities, today).slice(-DETAILED_WEEKS),
     months: monthlyTotals(activities, wellness, today),
@@ -268,18 +309,39 @@ export function buildSummary(
         efficiency: roundTo(efficiencyOf(a), 2),
         decoupling: roundTo(a.decoupling, 1),
       })),
+    lastRace: lastResult && {
+      date: lastResult.date,
+      sport: lastResult.sport,
+      name: lastResult.name,
+      km: km(lastResult.meters),
+      time: clock(lastResult.secs),
+    },
     races: events
-      .filter((e) =>
-        e.category.startsWith("RACE_") && day(e.start_date_local) >= today
-      )
-      .map((e) => ({
-        id: e.id,
-        date: day(e.start_date_local),
-        priority: e.category.slice("RACE_".length),
-        sport: sportOf(e.type),
-        name: e.name,
-        km: km(e.distance),
-      })),
+      .filter((e) => isRace(e) && day(e.start_date_local) >= today)
+      .map((e) => {
+        const date = day(e.start_date_local);
+        return {
+          id: e.id,
+          date,
+          priority: e.category.slice("RACE_".length),
+          sport: sportOf(e.type),
+          name: e.name,
+          km: km(e.distance),
+          weeksOut: daysBetween(weekStart(today), weekStart(date)) / 7,
+          predictedTime: lastResult && e.distance &&
+              lastResult.sport === sportOf(e.type)
+            ? clock(
+              lastResult.secs *
+                (e.distance / lastResult.meters) ** RACE_TIME_EXPONENT,
+            )
+            : undefined,
+          tooCloseToA: e.category === "RACE_A"
+            ? upcomingA.find((other) =>
+              other < date && daysBetween(other, date) < minWeeksBetweenA * 7
+            )
+            : undefined,
+        };
+      }),
     // The stored end of a multi-day event is kept as is. If it is the day
     // after the last one, time off reads one day longer, which errs on the
     // side of rest.

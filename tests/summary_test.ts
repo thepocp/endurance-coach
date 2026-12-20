@@ -87,9 +87,12 @@ const snapshot: Snapshot = {
     },
   ],
 };
-const rules = Config.parse(template).readiness;
-const summary = buildSummary(snapshot, rules);
-const withGoals = buildSummary(snapshot, rules, { vo2max: 60, weightKg: 85 });
+const config = Config.parse(template);
+const summary = buildSummary(snapshot, config);
+const withGoals = buildSummary(snapshot, {
+  ...config,
+  goals: { vo2max: 60, weightKg: 85 },
+});
 
 Deno.test("activities are grouped into Monday-based weeks per sport, empty weeks included", () => {
   assertEquals(summary.weeks.map((w) => w.week), [
@@ -121,7 +124,7 @@ Deno.test("history before the last six weeks is folded into finished calendar mo
       { start_date_local: "2026-08-20T09:00:00", type: "Ride" },
       ...snapshot.activities,
     ],
-  }, rules);
+  }, config);
   assertEquals(long.weeks.map((w) => w.week)[0], "2026-10-05");
   assertEquals(long.weeks.length, 6);
   assertEquals(long.months.map((m) => m.month), [
@@ -183,7 +186,7 @@ Deno.test("aerobic efficiency and decoupling average the easy sessions of a spor
   const week = buildSummary({
     ...snapshot,
     activities: [run(0, 3, 4), run(60, 2.8, 2), run(600, 4, 10)],
-  }, rules).weeks.at(-1);
+  }, config).weeks.at(-1);
   assertEquals(week?.run.easyEfficiency, 1.24);
   assertEquals(week?.run.easyDecoupling, 3);
 });
@@ -201,6 +204,9 @@ Deno.test("calendar keeps future races, current time off and near-term workouts"
       sport: "run",
       name: "Marathon",
       km: 42.2,
+      weeksOut: 21,
+      predictedTime: undefined,
+      tooCloseToA: undefined,
     },
   ]);
   assertEquals(summary.off, [
@@ -246,4 +252,42 @@ Deno.test("weight is a seven-day average with its four-week rate, a fast loss fl
 
 Deno.test("thresholds carry the age of the sport settings", () => {
   assertEquals(summary.thresholds[0].settingsUpdatedDaysAgo, 73);
+});
+
+Deno.test("an upcoming race gets a time scaled from the last race result", () => {
+  const raced = buildSummary({
+    ...snapshot,
+    events: [...snapshot.events, {
+      id: 6,
+      category: "RACE_C",
+      start_date_local: "2026-10-28T00:00:00",
+      type: "Run",
+      name: "18 km",
+    }],
+  }, config);
+  assertEquals(raced.lastRace, {
+    date: "2026-10-28",
+    sport: "run",
+    name: "18 km",
+    km: 18,
+    time: "2:00:00",
+  });
+  assertEquals(raced.races[0].predictedTime, "4:56:03");
+});
+
+Deno.test("a second A race inside the minimum gap names the one it is too close to", () => {
+  const { races } = buildSummary({
+    ...snapshot,
+    events: [...snapshot.events, {
+      id: 6,
+      category: "RACE_A",
+      start_date_local: "2027-05-02T00:00:00",
+      type: "Run",
+    }],
+  }, config);
+  assertEquals(races.map((r) => r.tooCloseToA), [undefined, "2027-04-11"]);
+});
+
+Deno.test("a threshold test is due once the sport settings are older than the limit", () => {
+  assertEquals(summary.thresholds.map((t) => t.testDue), [true]);
 });

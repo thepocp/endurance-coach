@@ -18,4 +18,5 @@ description: Plan or rebuild the rest of the current week or the coming weeks, f
 5. Save with `save_plan`, show the athlete what changed and why, then
    `push_preview` and `push_apply`.
 6. Append the reason and the change to `journal/<week>.md` and update "Current
-   state" in `profile.md`.
+   state" in `profile.md`, and "Season plan" when a race or a break moved the
+   weeks ahead.

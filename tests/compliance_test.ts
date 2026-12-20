@@ -17,7 +17,6 @@ const easy = (
 const plan: Plan = {
   week: "2026-11-16",
   deload: false,
-  note: "",
   workouts: [
     easy("2026-11-17", "run", 40),
     easy("2026-11-18", "ride", 60),

@@ -1,10 +1,12 @@
 import type { PlanRules } from "./config.ts";
-import { addDays } from "./dates.ts";
+import { addDays, weekday } from "./dates.ts";
 import type { Activity } from "./intervals.ts";
 import {
   EASY_ZONES,
+  HARD_ZONE,
   isHardActivity,
   type Plan,
+  type Workout,
   workoutSteps,
   workoutTotals,
 } from "./plan.ts";
@@ -33,6 +35,9 @@ export type PlanContext = {
   // What the athlete already did in the plan week, today included.
   done: WeekTotals;
   sportsDoneToday: string[];
+  // Days of the plan week, today included, that already have an activity.
+  activeDaysDone: string[];
+  easyLoadPerHour: Record<Workout["sport"], number>;
   ctl: number;
   runMinutesByWeek: number[];
   runPaceZonesSet: boolean;
@@ -43,12 +48,25 @@ export type PlanContext = {
 
 // A week that stayed within a deload's share of fitness, such as a first week
 // back after illness, rested the athlete whatever its plan said.
-function loadingStreak(ctx: PlanContext) {
+function loadingStreak(ctx: PlanContext, weeks = ctx.previousWeeks) {
   const isLoading = (w: PlanContext["previousWeeks"][number]) =>
     !w.deload && w.load > ctx.ctl * 7 * ctx.rules.deloadLoadRatio;
-  return ctx.previousWeeks.slice(
-    ctx.previousWeeks.findLastIndex((w) => !isLoading(w)) + 1,
-  );
+  return weeks.slice(weeks.findLastIndex((w) => !isLoading(w)) + 1);
+}
+
+// What the athlete's own easy sessions cost per hour, per sport.
+export function easyLoadPerHour(
+  activities: Activity[],
+): PlanContext["easyLoadPerHour"] {
+  const rate = (sport: Workout["sport"]) => {
+    const easy = activities.filter((a) =>
+      sportOf(a.type) === sport && !isHardActivity(a)
+    );
+    const hours = easy.reduce((x, a) => x + (a.moving_time || 0), 0) / 3600;
+    const load = easy.reduce((x, a) => x + (a.icu_training_load || 0), 0);
+    return hours ? Math.round(load / hours) : 0;
+  };
+  return { run: rate("run"), ride: rate("ride") };
 }
 
 export function planLimits(ctx: PlanContext, deload: boolean) {
@@ -72,9 +90,20 @@ export function planLimits(ctx: PlanContext, deload: boolean) {
       runChronic,
       deload ? ctx.rules.deloadLoadRatio : ctx.rules.maxLoadRatio,
     ];
+  // A planned deload pulls the run history down. The week after it may still
+  // return to the last loading week before it.
+  const beforeDeload = !deload && ctx.previousWeeks.at(-1)?.deload
+    ? loadingStreak(ctx, ctx.previousWeeks.slice(0, -1)).at(-1)
+    : undefined;
   return {
     maxLoad: Math.round(Math.max(load * ratio, FLOOR_WEEK_LOAD)),
-    maxRunMinutes: Math.round(Math.max(runMinutes * ratio, FLOOR_RUN_MINUTES)),
+    maxRunMinutes: Math.round(
+      Math.max(
+        runMinutes * ratio,
+        beforeDeload?.runMinutes || 0,
+        FLOOR_RUN_MINUTES,
+      ),
+    ),
     maxMinutes: ctx.rules.maxWeeklyHours * 60,
   };
 }
@@ -125,7 +154,9 @@ function isHard(w: Plan["workouts"][number], rules: PlanRules): boolean {
 export function planTotals(plan: Plan, ctx: PlanContext): WeekTotals {
   const { done } = ctx;
   const ahead = plan.workouts.filter((w) => isAhead(w, ctx));
-  const totals = ahead.map(workoutTotals);
+  const totals = ahead.map((w) =>
+    workoutTotals(w, ctx.easyLoadPerHour[w.sport])
+  );
   const sum = (pick: (t: typeof totals[number]) => number) =>
     totals.reduce((a, t) => a + pick(t), 0);
   const runs = totals.filter((_, i) => ahead[i].sport === "run");
@@ -171,6 +202,23 @@ export function validatePlan(plan: Plan, ctx: PlanContext): string[] {
     if (workoutSteps(w).some((s) => s.by === "pace" && s.terrain)) {
       violations.push(
         `${w.date} "${w.name}": pace targets do not work on a slope, use feel or hr`,
+      );
+    }
+    const hrRecovery = w.steps.some((b) =>
+      "repeat" in b && b.steps.some((s) => s.zone >= HARD_ZONE) &&
+      b.steps.some((s) => s.zone <= EASY_ZONES && s.by === "hr")
+    );
+    if (hrRecovery && isAhead(w, ctx)) {
+      violations.push(
+        `${w.date} "${w.name}": recoveries between hard efforts are by feel, heart rate does not drop in time`,
+      );
+    }
+    if (
+      rules.strengthDays?.includes(weekday(w.date)) && isAhead(w, ctx) &&
+      isHard(w, rules)
+    ) {
+      violations.push(
+        `${w.date} "${w.name}": hard workout on a strength day`,
       );
     }
     const paced = workoutSteps(w).some((s) => s.by === "pace");
@@ -232,6 +280,17 @@ export function validatePlan(plan: Plan, ctx: PlanContext): string[] {
       `longest run is ${
         Math.round(totals.longestRunMinutes / totals.runMinutes * 100)
       }% of weekly run time, at most ${rules.maxLongRunShare * 100}%`,
+    );
+  }
+  const restDays = Array.from({ length: 7 }, (_, i) => addDays(plan.week, i))
+    .filter((d) =>
+      !rules.strengthDays?.includes(weekday(d)) &&
+      !ctx.activeDaysDone.includes(d) &&
+      !plan.workouts.some((w) => w.date === d && isAhead(w, ctx))
+    ).length;
+  if (rules.minRestDays && restDays < rules.minRestDays) {
+    violations.push(
+      `${restDays} rest days, need at least ${rules.minRestDays}; strength days are not rest`,
     );
   }
   if (

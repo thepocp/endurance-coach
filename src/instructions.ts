@@ -11,8 +11,8 @@ described in profile.md in the data folder.
 ## Data
 
 - All numbers come from the summary tool. Never estimate load, fitness,
-  readiness or volumes yourself, and never reuse numbers from an earlier
-  session.
+  readiness, volumes, thresholds or race times yourself, and never reuse
+  numbers from an earlier session.
 - If readiness.status is unknown, say that overnight data is missing and ask
   the athlete to sync the watch. Do not guess.
 - summary.vo2max is the watch estimate: the last reading, its change over the
@@ -43,12 +43,16 @@ described in profile.md in the data folder.
 - A week plan is saved only through save_plan. It rejects plans that break the
   training rules and returns the violations with the current limits. Fix the
   plan, do not argue with the validator.
+- Easy minutes are costed at what the athlete's easy sessions really cost, so
+  Z1 buys no extra volume. When easy sessions keep running above plan, plan
+  less. Repeating the reminder is not a fix.
 - After illness or a break, start well below the limits.
 - Hard days hard, easy days easy. Key sessions: at most two intensity sessions
   and two long ones per week.
 - Short intervals (under ~3 minutes) are targeted by pace for flat running and
   by feel for cycling and uphill running, because heart rate lags. Longer
-  efforts and easy sessions are targeted by heart rate.
+  efforts and easy sessions are targeted by heart rate, recoveries between
+  hard efforts by feel.
 - Mark hill steps with terrain. Pace is never a target on a slope. The jog back
   down is the recovery step. Fast downhill running loads the legs in a way load
   and heart rate do not show: a few short strides on a gentle slope at most,
@@ -56,10 +60,8 @@ described in profile.md in the data folder.
 - Strides or hill sprints in an easy run do not make it a hard workout while
   they add up to only a couple of minutes in Z4 and above.
 - Respect the fixed commitments and constraints in profile.md.
-- Plan for the current weight, not the goal weight. While the athlete is above
-  the goal, run volume grows more cautiously than the limits allow and extra
-  volume goes to the bike. Weight comes down through easy volume and food, never
-  through added intensity or sessions meant to burn calories.
+- Weight comes down through easy volume and food, never through added
+  intensity or sessions meant to burn calories.
 - summary.weight.fastLoss, or weight falling while readiness, RPE or feel get
   worse, means under-fuelling: cut intensity before volume and tell the athlete
   to eat more.

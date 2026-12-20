@@ -18,7 +18,9 @@ Every fact lives in one place. Do not copy it anywhere else.
   Nothing that `summary` or `config.json` holds goes there: no weight,
   thresholds, zones, loads, readiness, rule or goal numbers. "Current state"
   says in a few lines, without numbers, what is true now and what is pending.
-  Replace it, do not append to it. History goes to the journal.
+  "Season plan" lists the weeks from now to the main race as loading, deload,
+  taper or race. Replace both, do not append to them. History goes to the
+  journal.
 - `journal/<week>.md`: decisions and their reasons, appended each session.
 - `journal/<YYYY-MM>.md`: a summary of each finished month, written by the
   weekly review. Older weeks are read through these.

@@ -26,3 +26,17 @@ export function addMonths(month: string, months: number): string {
   d.setUTCMonth(d.getUTCMonth() + months);
   return d.toISOString().slice(0, 7);
 }
+
+export const WEEKDAYS = [
+  "sun",
+  "mon",
+  "tue",
+  "wed",
+  "thu",
+  "fri",
+  "sat",
+] as const;
+
+export function weekday(date: string): typeof WEEKDAYS[number] {
+  return WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];
+}

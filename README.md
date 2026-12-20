@@ -18,14 +18,14 @@ to your watch.
   calendar in intervals.icu, rules and goal numbers in `config.json`, and only
   what intervals.icu does not know in `profile.md`.
 
-| Tool           | What it does                                                                                                                                                                                             | Permission |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| `summary`      | Readiness, fitness, VO2max, weight, weekly and monthly totals with climb and descent, aerobic efficiency, races, time off, plan versus actual with time in zones, coach workouts changed in the calendar | allowed    |
-| `save_plan`    | Validates a week plan and saves it only if it passes                                                                                                                                                     | allowed    |
-| `push_preview` | Shows the calendar changes for a saved plan                                                                                                                                                              | allowed    |
-| `push_apply`   | Applies exactly the previewed changes                                                                                                                                                                    | asks       |
-| `add_event`    | Adds a race or time off                                                                                                                                                                                  | asks       |
-| `remove_event` | Removes an event the coach created                                                                                                                                                                       | asks       |
+| Tool           | What it does                                                                                                                                                                                                                   | Permission |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| `summary`      | Readiness, fitness, VO2max, weight, weekly and monthly totals with climb and descent, aerobic efficiency, races with a predicted time, time off, plan versus actual with time in zones, coach workouts changed in the calendar | allowed    |
+| `save_plan`    | Validates a week plan and saves it only if it passes                                                                                                                                                                           | allowed    |
+| `push_preview` | Shows the calendar changes for a saved plan                                                                                                                                                                                    | allowed    |
+| `push_apply`   | Applies exactly the previewed changes                                                                                                                                                                                          | asks       |
+| `add_event`    | Adds a race or time off                                                                                                                                                                                                        | asks       |
+| `remove_event` | Removes an event the coach created                                                                                                                                                                                             | asks       |
 
 Skills: `/endurance-coach:weekly`, `/endurance-coach:today`,
 `/endurance-coach:replan`.
@@ -95,6 +95,10 @@ cannot.
 | `plan.longRunFromMinutes`        | Runs shorter than this are not checked against the long run share |
 | `plan.loadingWeeksBeforeDeload`  | Loading weeks in a row before a deload is required                |
 | `plan.maxZoneBySport`            | Optional highest zone per sport, for example `{ "ride": 2 }`      |
+| `plan.strengthDays`              | Optional days with strength work, for example `["mon", "fri"]`    |
+| `plan.minRestDays`               | Optional days per week with no workout and no strength work       |
+| `plan.zonesMaxAgeDays`           | Optional age of the sport settings after which a test is due      |
+| `plan.minWeeksBetweenARaces`     | Optional gap under which a second A race is flagged               |
 | `readiness.baselineDays`         | Days of history behind the HRV and resting HR baseline            |
 | `readiness.deviationSd`          | Standard deviations from baseline that raise a flag               |
 | `readiness.shortSleepHours`      | Sleep below this raises a flag                                    |
@@ -114,11 +118,19 @@ session of the past two days counts, and RPE only when the session was easy.
 Deep fatigue by form raises a flag only together with an HRV, resting HR or
 sleep flag, because form alone fires on any normal week while CTL is low.
 
+Planned Z1 and Z2 minutes are costed at no less than the load per hour of your
+own easy sessions over the last six weeks, so a plan cannot fit more volume by
+calling it Z1.
+
+No hard workout is planned on a strength day, and a strength day does not count
+as a rest day. Recoveries between hard efforts are targeted by feel.
+
 Run volume is capped by the same load ratio against your recent weekly run
-minutes. A week counts as a loading week when it was not planned as a deload and
-its load exceeded `deloadLoadRatio` x 7 x CTL, so a light week back after a
-break does not bring a deload closer. Limits are recomputed from fresh data on
-every save, so they grow as fitness grows.
+minutes. The week after a planned deload may return to the run minutes of the
+last loading week before it. A week counts as a loading week when it was not
+planned as a deload and its load exceeded `deloadLoadRatio` x 7 x CTL, so a
+light week back after a break does not bring a deload closer. Limits are
+recomputed from fresh data on every save, so they grow as fitness grows.
 
 ## Limitations
 
