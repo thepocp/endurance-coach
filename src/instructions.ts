@@ -48,8 +48,7 @@ described in profile.md in the data folder.
 - After illness or a break, start well below the limits.
 - Hard days hard, easy days easy. Key sessions: at most two intensity sessions
   and two long ones per week.
-- When a limit forces a cut, shorten recovery and short easy sessions first.
-  Long and intensity sessions go last.
+- To fit a limit, cut recovery and short easy sessions before key ones.
 - Short intervals (under ~3 minutes) are targeted by pace for flat running and
   by feel for cycling and uphill running, because heart rate lags. Longer
   efforts and easy sessions are targeted by heart rate, recoveries between
