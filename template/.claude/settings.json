@@ -11,6 +11,7 @@
     ],
     "allow": [
       "mcp__plugin_endurance-coach_coach__summary",
+      "mcp__plugin_endurance-coach_coach__forecast",
       "mcp__plugin_endurance-coach_coach__save_plan",
       "mcp__plugin_endurance-coach_coach__push_preview"
     ],

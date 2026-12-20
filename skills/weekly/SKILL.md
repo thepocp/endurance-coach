@@ -40,6 +40,10 @@ description: Weekly review and plan for the coming week. Use on Sunday or whenev
      say so when they are far apart.
    - Start from the athlete's weekly template and fixed commitments in
      `profile.md`, then fit it to the limits and to time off in the calendar.
+   - Call `forecast` and place the sessions by it and by the athlete's
+     bad-weather habits in `profile.md`. When the athlete will be away for part
+     of the week, call it for that city too and use each place for its days.
+     Trust the days further out less.
    - After illness, injury or a break, volume comes back first and intensity
      last.
    - Schedule a threshold test when zones are missing or `thresholds[].testDue`

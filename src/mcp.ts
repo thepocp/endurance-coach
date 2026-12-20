@@ -22,6 +22,7 @@ import {
 } from "./intervals.ts";
 import { Plan, workoutTotals } from "./plan.ts";
 import { buildSummary, sportOf, weeklyTotals } from "./summary.ts";
+import { fetchForecast } from "./weather.ts";
 import {
   completedTotals,
   easyLoadPerHour,
@@ -126,6 +127,17 @@ server.registerTool("summary", {
       addDays(weekStart(snapshot.today), 7),
     ])).flatMap((plan) => calendarDrift(plan, snapshot.events, snapshot.today)),
   });
+});
+
+server.registerTool("forecast", {
+  description:
+    "Daily weather forecast from open-meteo for the next 16 days: temperature in Celsius, rain in mm, hours and chance, strongest wind and gusts in km/h. Without a city it is for the athlete's home city from config.json. Pass a city when the athlete says they will be elsewhere, once per place. Check the returned place: a city name can match the wrong town.",
+  inputSchema: { city: z.string().min(1).optional() },
+  annotations: { readOnlyHint: true },
+}, async ({ city }: { city?: string }) => {
+  const place = city || (await loadConfig(projectDir)).city;
+  if (!place) throw new Error("no city given and none set in config.json");
+  return reply(await fetchForecast(place));
 });
 
 server.registerTool("save_plan", {

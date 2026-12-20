@@ -21,6 +21,7 @@ to your watch.
 | Tool           | What it does                                                                                                                                                                                                                   | Permission |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
 | `summary`      | Readiness, fitness, VO2max, weight, weekly and monthly totals with climb and descent, aerobic efficiency, races with a predicted time, time off, plan versus actual with time in zones, coach workouts changed in the calendar | allowed    |
+| `forecast`     | Daily weather for the next 16 days from open-meteo, for your home city or one you name                                                                                                                                         | allowed    |
 | `save_plan`    | Validates a week plan and saves it only if it passes                                                                                                                                                                           | allowed    |
 | `push_preview` | Shows the calendar changes for a saved plan                                                                                                                                                                                    | allowed    |
 | `push_apply`   | Applies exactly the previewed changes                                                                                                                                                                                          | asks       |
@@ -34,8 +35,10 @@ Skills: `/endurance-coach:weekly`, `/endurance-coach:today`,
 
 - The intervals.icu API key stays in the macOS keychain. `bin/coach-mcp` hands
   it to the server process, and Claude never sees it.
-- The server runs under Deno with network access to `intervals.icu` only, read
-  access to the data folder and write access to its `plan/` folder.
+- The server runs under Deno with network access to `intervals.icu` and to
+  open-meteo (`api.open-meteo.com`, `geocoding-api.open-meteo.com`), read access
+  to the data folder and write access to its `plan/` folder. open-meteo receives
+  the city name for the forecast and nothing else, and needs no key.
 - In the data folder Claude has no shell and no web access, and cannot edit its
   own settings, instructions, the rules or the saved plans. These permissions
   are copied from the template, and every session warns when the copy differs
@@ -85,6 +88,7 @@ cannot.
 | Key                              | Meaning                                                           |
 | -------------------------------- | ----------------------------------------------------------------- |
 | `language`                       | Language the coach talks and writes in, read at session start     |
+| `city`                           | Optional home city for the weather forecast                       |
 | `plan.maxWeeklyHours`            | Hard cap on planned hours per week                                |
 | `plan.minEasyShare`              | Minimum share of planned time in Z1 and Z2                        |
 | `plan.maxLoadRatio`              | Planned weekly load relative to current fitness (7 x CTL)         |

@@ -2,8 +2,9 @@
 
 ## Layout
 
-- `src/` is the MCP server. `mcp.ts` and `intervals.ts` do the I/O. Everything
-  else is pure functions over data and is where the logic and the tests go.
+- `src/` is the MCP server. `mcp.ts`, `intervals.ts` and the fetch in
+  `weather.ts` do the I/O. Everything else is pure functions over data and is
+  where the logic and the tests go.
 - `src/instructions.ts` holds the coaching rules, which the server sends to the
   model as its instructions. They must stay under 4096 characters.
 - `hooks/data-folder.md` describes the data folder to the model at session
